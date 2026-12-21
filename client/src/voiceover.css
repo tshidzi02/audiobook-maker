@@ -1,0 +1,24 @@
+/* Video voiceover page only (classes start with vo-) */
+.vo { max-width: 1050px; }
+.vo-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0; }
+.vo-tabs .chip { display: inline-flex; align-items: center; gap: .45rem; }
+.vo-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.3rem 1.4rem; }
+.vo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 1rem; margin-top: 1rem; }
+.vo-grid select { max-width: 100%; }
+.vo-table-wrap { overflow-x: auto; margin: .8rem 0; border: 1px solid var(--line); border-radius: 10px; }
+.vo-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.vo-table th { text-align: left; font-weight: 600; color: var(--muted); padding: .5rem .7rem; background: var(--panel-2); position: sticky; top: 0; }
+.vo-table td { padding: .5rem .7rem; border-top: 1px solid var(--line); vertical-align: top; }
+.vo-table tr.warn td { background: #e57a5a1f; }
+.vo-text { max-width: 520px; margin-top: .2rem; line-height: 1.35; }
+.vo-flag { color: var(--accent-2); font-size: .8rem; margin-left: .3rem; }
+.vo-actions { white-space: nowrap; display: flex; gap: .3rem; align-items: center; }
+.vo-actions .button, .vo-actions button { padding: .35rem .65rem; }
+.vo-edit td { background: var(--panel-2); }
+.vo-edit input { width: auto; }
+.vo-progress { display: grid; gap: .4rem; margin: 1rem 0; }
+.vo-bar { height: 8px; background: #0003; border-radius: 99px; overflow: hidden; }
+.vo-bar > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .4s; }
+.vo-full { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; align-items: center; background: var(--panel-2); border-radius: 10px; padding: 1rem; margin: 1rem 0; }
+.vo-full audio { width: min(420px, 100%); }
+.vo-downloads { display: flex; flex-direction: column; gap: .5rem; }
