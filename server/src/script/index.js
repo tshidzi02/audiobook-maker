@@ -221,7 +221,7 @@ export async function directChunk(args) {
   const key = `cache/script/${crypto.createHash('sha256').update(JSON.stringify([name, model, args.bookTitle, args.chapterTitle, args.text])).digest('hex')}.json`;
   const saved = await getJSON(key).catch(() => null);
   if (saved?.segments) return saved;
-  await chargeChars(args.text.length, 'script');
+  await chargeChars(args.text.length, 'script', Boolean(args.demo));
   const result = await directFresh(args);
   await putJSON(key, result).catch(() => {});
   return result;

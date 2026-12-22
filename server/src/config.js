@@ -9,6 +9,10 @@ const env = (name, fallback = '') => (process.env[name] ?? '').trim() || fallbac
 export const config = {
   port: Number(env('PORT', '8790')),
   appPassword: env('APP_PASSWORD'),
+  // Recruiter demo: a second password that only sees its own sample books, makes previews only,
+  // and has its own small monthly limit. Set by install-recruiter-demos.ps1.
+  demoPassword: env('DEMO_PASSWORD'),
+  demoMonthlyChars: Number(env('DEMO_MONTHLY_AI_CHARS', '40000')),
   geminiKey: env('GEMINI_API_KEY'),
   geminiModel: env('GEMINI_TTS_MODEL', 'gemini-3.8-flash-tts'),
   elevenKey: env('ELEVENLABS_API_KEY'),

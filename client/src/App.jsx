@@ -5,6 +5,51 @@ import Voiceover from './Voiceover.jsx';
 const BUSY = ['scripting', 'recording'];
 const VOICEOVER = '__voiceover'; // the video voiceover page
 
+// Recruiter demo: a short original story with dialogue, so the full-cast mode has characters to voice.
+const SAMPLE_STORY = `The Lantern Keeper
+
+The storm reached the harbour just after dark. Nomsa climbed the last steps of the lighthouse, her lantern swinging in the wind.
+
+"You're late," said old Mr Dlamini, without turning from the window. "The boats are still out there."
+
+"The road flooded," Nomsa said, catching her breath. "I ran the last mile."
+
+He finally looked at her, and the hard line of his mouth softened. "Then you've got your mother's stubbornness. Good. We'll need it tonight."
+
+Far below, a small fishing boat rose and vanished between the waves. Nomsa pressed her hand to the cold glass.
+
+"Is that Sipho's boat?" she whispered.
+
+"It is," said Mr Dlamini. "And he's steering for the rocks. Light the second lamp. Quickly now!"
+
+She struck the match with shaking fingers. The flame caught, flared, and the great beam swung out across the water. For a long moment nothing changed. Then, slowly, the little boat turned towards the light.
+
+Mr Dlamini let out a breath he seemed to have held for an hour. "Well," he said quietly, "I suppose you'll be keeping this lantern after me."
+
+Nomsa smiled for the first time that night. "Only if you teach me everything."`;
+
+function DemoBanner({ onLoaded }) {
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    setBusy(true);
+    try {
+      const book = await api('/books', { method: 'POST', body: { text: SAMPLE_STORY, title: 'The Lantern Keeper (sample story)' } });
+      await onLoaded(book.id);
+    } catch (e) {
+      alert(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="banner">
+      <b>Recruiter demo.</b> You can upload a short book or article, or load a sample story with three characters and make a full-cast preview.
+      Demo books are private to the demo and make a short preview only.{' '}
+      <button onClick={load} disabled={busy}>{busy ? 'Loading…' : 'Load the sample story'}</button>
+    </div>
+  );
+}
+
 export default function App() {
   const [config, setConfig] = useState(null);
   const [books, setBooks] = useState([]);
@@ -44,7 +89,7 @@ export default function App() {
           </div>
         </div>
         <button className={`new-btn ${selected === null ? 'active' : ''}`} onClick={() => setSelected(null)}>+ New audiobook</button>
-        <button className={`new-btn ${selected === VOICEOVER ? 'active' : ''}`} onClick={() => setSelected(VOICEOVER)}>🎬 Video voiceover</button>
+        {!config.demo && <button className={`new-btn ${selected === VOICEOVER ? 'active' : ''}`} onClick={() => setSelected(VOICEOVER)}>🎬 Video voiceover</button>}
         <div className="shelf-title">Your shelf</div>
         <div className="shelf">
           {books.length === 0 && <p className="muted small">Nothing here yet.</p>}
@@ -61,6 +106,7 @@ export default function App() {
       </aside>
 
       <main className="main">
+        {config.demo && <DemoBanner onLoaded={async (id) => { await loadBooks(); setSelected(id); }} />}
         {noVoices && (
           <div className="banner warn">
             No voice service is set up yet. Open <code>server/.env</code>, paste a <b>GEMINI_API_KEY</b> or <b>ELEVENLABS_API_KEY</b>, then restart the server.

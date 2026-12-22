@@ -32,22 +32,24 @@ export async function loadSource(id) { return getJSON(bookKey(id, 'source.json')
 export async function loadScript(id) { return getJSON(bookKey(id, 'script.json')); }
 export async function saveScript(id, script) { await putJSON(bookKey(id, 'script.json'), script); }
 
-export async function createBook(parsed, sourceName) {
+export async function createBook(parsed, sourceName, { demo = false } = {}) {
   const id = newId();
   const chapters = parsed.chapters.map((c, index) => ({
     index, title: c.title, chars: c.text.length, words: c.text.split(/\s+/).filter(Boolean).length,
   }));
   await putJSON(bookKey(id, 'source.json'), { chapters: parsed.chapters });
   return saveBook({
-    id, title: parsed.title || 'Untitled', author: parsed.author || '', sourceName,
+    id, title: parsed.title || 'Untitled', author: parsed.author || '', sourceName, owner: demo ? 'demo' : 'owner',
     createdAt: new Date().toISOString(), chapters, phase: 'new', progress: null, error: null,
     settings: null, outputs: { chapters: [], full: null },
   });
 }
 
-export async function listBooks() {
+export async function listBooks({ demo = false } = {}) {
   const ids = await storage.listDirs('books');
-  const books = (await Promise.all(ids.map((id) => loadBook(id).catch(() => null)))).filter(Boolean);
+  const books = (await Promise.all(ids.map((id) => loadBook(id).catch(() => null))))
+    .filter(Boolean)
+    .filter((b) => !demo || b.owner === 'demo'); // demo visitors only see demo books
   return books.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
 }
 
@@ -114,7 +116,8 @@ export async function startScript(book, settings) {
     .map(Number).filter((i) => book.chapters[i]).sort((a, b) => a - b);
   if (!chapterIndexes.length) throw new Error('Pick at least one chapter.');
   const narrator = PERSONAS.some((p) => p.id === settings.narrator) ? settings.narrator : PERSONAS[0].id;
-  book.settings = { mode, provider, narrator, chapterIndexes, previewOnly: Boolean(settings.previewOnly), autoRecord: settings.autoRecord !== false };
+  // demo books only ever make a short preview
+  book.settings = { mode, provider, narrator, chapterIndexes, previewOnly: book.owner === 'demo' || Boolean(settings.previewOnly), autoRecord: settings.autoRecord !== false };
   // Keep finished chapters that this run doesn't re-make.
   book.outputs = { chapters: (book.outputs?.chapters || []).filter((o) => !chapterIndexes.includes(o.index)), full: null, m4b: null };
 
@@ -145,7 +148,7 @@ export async function startScript(book, settings) {
       if (mode === 'classic') segs = classicSegments(task.text);
       else if (useDirector) {
         try {
-          const r = await directChunk({ bookTitle: book.title, chapterTitle: task.title, text: task.text, knownCharacters: [...characters.values()] });
+          const r = await directChunk({ bookTitle: book.title, chapterTitle: task.title, text: task.text, knownCharacters: [...characters.values()], demo: book.owner === 'demo' });
           for (const ch of r.newCharacters) {
             const key = ch.name.trim().toLowerCase();
             if (key && key !== 'narrator' && !characters.has(key)) characters.set(key, { ...ch, name: ch.name.trim() });
@@ -262,7 +265,7 @@ export async function startRecording(book) {
         const clipKey = bookKey(book.id, `clips/${crypto.createHash('sha1').update(`${script.provider}|${take.voice}|${id}`).digest('hex')}.pcm`);
         let pcm = await storage.get(clipKey);
         if (!pcm) {
-          await chargeChars(take.chars, 'voice');
+          await chargeChars(take.chars, 'voice', book.owner === 'demo');
           pcm = take.lines.length === 1
             ? await speak(script.provider, { text: take.lines[0].text, voice: take.voice, tags: take.lines[0].tags, style: take.lines[0].style })
             : await speak(script.provider, { voice: take.voice, parts: take.lines.map((l) => ({ text: l.text, style: l.style })) });

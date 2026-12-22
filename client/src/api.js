@@ -4,6 +4,16 @@ const PASSWORD_KEY = 'my-audiobook-password';
 export const getPassword = () => localStorage.getItem(PASSWORD_KEY) || '';
 export const setPassword = (p) => localStorage.setItem(PASSWORD_KEY, p);
 
+// Recruiter demo link: /?demo=CODE signs straight in with the demo password.
+(() => {
+  const url = new URL(window.location.href);
+  const code = url.searchParams.get('demo');
+  if (!code) return;
+  setPassword(code);
+  url.searchParams.delete('demo');
+  window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+})();
+
 export class ApiError extends Error {
   constructor(message, status) { super(message); this.status = status; }
 }

@@ -33,6 +33,11 @@ app.use('/api', (req, res, next) => {
   if (!config.appPassword || req.path === '/health' || req.path === '/config') return next();
   const given = req.get('x-app-password') || req.query.key || '';
   if (safeEqual(given, config.appPassword)) return next();
+  if (config.demoPassword && safeEqual(given, config.demoPassword)) {
+    req.isDemo = true;
+    if (req.path.startsWith('/voiceover')) return res.status(403).json({ error: 'The video voiceover tool is not part of the demo.' });
+    return next();
+  }
   res.status(401).json({ error: 'Wrong or missing password.' });
 });
 
@@ -45,7 +50,7 @@ async function getBookOr404(req) {
   const id = String(req.params.id || '');
   if (!/^[a-z0-9-]+$/.test(id)) throw Object.assign(new Error('Book not found'), { status: 404 });
   const book = await loadBook(id);
-  if (!book) throw Object.assign(new Error('Book not found'), { status: 404 });
+  if (!book || (req.isDemo && book.owner !== 'demo')) throw Object.assign(new Error('Book not found'), { status: 404 });
   return book;
 }
 
@@ -62,6 +67,7 @@ app.get('/api/config', wrap(async (req, res) => {
   res.json({
     version: APP_VERSION,
     needsPassword: Boolean(config.appPassword),
+    demo: Boolean(config.demoPassword) && (() => { const g = req.get('x-app-password') || ''; return safeEqual(g, config.demoPassword); })(),
     providers, defaultProvider,
     director: directorAvailable(),
     directorLabel: directorLabel(),
@@ -70,7 +76,7 @@ app.get('/api/config', wrap(async (req, res) => {
   });
 }));
 
-app.get('/api/books', wrap(async (req, res) => res.json(await listBooks())));
+app.get('/api/books', wrap(async (req, res) => res.json(await listBooks({ demo: Boolean(req.isDemo) }))));
 
 app.post('/api/books', upload.single('file'), wrap(async (req, res) => {
   let parsed;
@@ -88,7 +94,7 @@ app.post('/api/books', upload.single('file'), wrap(async (req, res) => {
     throw new Error('Send a file, a web link or some text.');
   }
   if (req.body?.title) parsed.title = req.body.title;
-  res.json(await createBook(parsed, sourceName));
+  res.json(await createBook(parsed, sourceName, { demo: Boolean(req.isDemo) }));
 }));
 
 app.get('/api/books/:id', wrap(async (req, res) => res.json(await getBookOr404(req))));
