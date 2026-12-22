@@ -7,6 +7,7 @@ import { config, APP_VERSION } from './config.js';
 import { parseUpload, parseUrl, parsePastedText } from './parsers/index.js';
 import { PERSONAS, availableProviders, pickProvider, personaVoice, listVoices, speak } from './tts/index.js';
 import { directorAvailable, directorLabel } from './script/index.js';
+import { usageThisMonth } from './budget.js';
 import { pcmToMp3, tidyClip } from './audio.js';
 import {
   MODES, createBook, listBooks, loadBook, deleteBook, loadScript, startScript, updateCast,
@@ -50,6 +51,9 @@ async function getBookOr404(req) {
 
 // ---------- routes ----------
 app.get('/api/health', (req, res) => res.json({ ok: true, version: APP_VERSION }));
+
+// AI SAVER: how much of this month's AI allowance is used
+app.get('/api/ai-budget', wrap(async (req, res) => res.json(await usageThisMonth())));
 
 app.get('/api/config', wrap(async (req, res) => {
   const providers = availableProviders();

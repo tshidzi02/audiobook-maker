@@ -14,10 +14,13 @@ export const config = {
   elevenKey: env('ELEVENLABS_API_KEY'),
   elevenModel: env('ELEVENLABS_MODEL', 'eleven_v4'),
   anthropicKey: env('ANTHROPIC_API_KEY'),
-  scriptModel: env('SCRIPT_MODEL', 'claude-opus-5-5'),
+  // AI SAVER: cheapest Claude writes the script (was Opus, the most expensive model)
+  scriptModel: env('SCRIPT_MODEL', 'claude-haiku-5-5'),
   openaiKey: env('OPENAI_API_KEY'),
   openaiTtsModel: env('OPENAI_TTS_MODEL', 'gpt-4o-mini-tts'),
-  openaiDirectorModel: env('OPENAI_DIRECTOR_MODEL', 'gpt-6.1-terra'),
+  openaiDirectorModel: env('OPENAI_DIRECTOR_MODEL', 'gpt-4o-mini'),
+  // AI SAVER: hard monthly limit on characters sent to AI (script + voices). 0 = no limit.
+  monthlyAiChars: Number(env('MONTHLY_AI_CHARS', '300000')),
   directorProvider: env('DIRECTOR_PROVIDER', 'auto').toLowerCase(),
   defaultProvider: env('DEFAULT_TTS_PROVIDER', 'gemini'),
   storageBucket: env('STORAGE_BUCKET'),

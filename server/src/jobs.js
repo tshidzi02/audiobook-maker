@@ -7,6 +7,7 @@ import {
 } from './script/index.js';
 import { PERSONAS, castCharacters, pickProvider, personaVoice, speak, listVoices } from './tts/index.js';
 import { silence, tidyClip, pcmToMp3, joinChapters, pcmDurationMs } from './audio.js';
+import { chargeChars } from './budget.js';
 
 export const MODES = [
   { id: 'classic', name: 'Classic narrator', blurb: 'One narrator reads everything with natural pauses. Cheapest and fastest.' },
@@ -261,6 +262,7 @@ export async function startRecording(book) {
         const clipKey = bookKey(book.id, `clips/${crypto.createHash('sha1').update(`${script.provider}|${take.voice}|${id}`).digest('hex')}.pcm`);
         let pcm = await storage.get(clipKey);
         if (!pcm) {
+          await chargeChars(take.chars, 'voice');
           pcm = take.lines.length === 1
             ? await speak(script.provider, { text: take.lines[0].text, voice: take.voice, tags: take.lines[0].tags, style: take.lines[0].style })
             : await speak(script.provider, { voice: take.voice, parts: take.lines.map((l) => ({ text: l.text, style: l.style })) });
@@ -281,7 +283,8 @@ export async function startRecording(book) {
       const out = { index: chapter.index, title: chapter.title, file, durationMs: Math.round(pcmDurationMs(pcm)), bytes: mp3.length };
       book.outputs.chapters = [...(book.outputs.chapters || []).filter((o) => o.index !== chapter.index), out].sort((a, b) => a.index - b.index);
       await saveBook(book);
-      await storage.removePrefix(`books/${book.id}/clips/`).catch(() => {});
+      // AI SAVER: recorded lines are kept (not deleted), so re-recording after changing one
+      // character's voice only pays for that character's lines. Deleting the book removes them.
     }
 
     await buildWholeBook(book, progress);

@@ -1,7 +1,10 @@
 // Turns chapter text into a "performance script": a list of lines, each with
 // who speaks it, how to say it, and how long to pause afterwards.
 import Anthropic from '@anthropic-ai/sdk';
+import crypto from 'node:crypto';
 import { config } from '../config.js';
+import { storage, putJSON, getJSON } from '../storage/index.js';
+import { chargeChars } from '../budget.js';
 
 const CHUNK_CHARS = 8000;
 const MAX_SEGMENT = 700;
@@ -191,7 +194,7 @@ async function directWithOpenAI(userText, text) {
       model: config.openaiDirectorModel,
       instructions: SYSTEM_PROMPT,
       input: userText,
-      max_output_tokens: 32000,
+      max_output_tokens: 12000,
       text: { format: { type: 'json_schema', name: 'performance_script', schema: SCHEMA, strict: true } },
     }),
   });
@@ -210,20 +213,33 @@ async function directWithOpenAI(userText, text) {
   return checkCoverage(JSON.parse(out), text);
 }
 
-export async function directChunk({ bookTitle, chapterTitle, text, knownCharacters }) {
+// AI SAVER: a passage that was already directed (same book, chapter and text) is reused for free,
+// e.g. when you re-make a book in another mode or with other voices.
+export async function directChunk(args) {
+  const name = directorName();
+  const model = name === 'openai' ? config.openaiDirectorModel : config.scriptModel;
+  const key = `cache/script/${crypto.createHash('sha256').update(JSON.stringify([name, model, args.bookTitle, args.chapterTitle, args.text])).digest('hex')}.json`;
+  const saved = await getJSON(key).catch(() => null);
+  if (saved?.segments) return saved;
+  await chargeChars(args.text.length, 'script');
+  const result = await directFresh(args);
+  await putJSON(key, result).catch(() => {});
+  return result;
+}
+
+async function directFresh({ bookTitle, chapterTitle, text, knownCharacters }) {
   const known = knownCharacters.length
     ? knownCharacters.map((c) => `- ${c.name} (${c.gender}, ${c.age}): ${c.description}`).join('\n')
     : '(none yet)';
   const userText = `Book: ${bookTitle}\nChapter: ${chapterTitle}\n\nKnown characters:\n${known}\n\n<passage>\n${text}\n</passage>`;
   if (directorName() === 'openai') return directWithOpenAI(userText, text);
-  const stream = claude().beta.messages.stream({
+  // AI SAVER: no "thinking" tokens, no fallback to bigger models, and a tighter output limit
+  // (an 8,000-character passage needs roughly 4,000 output tokens).
+  const stream = claude().messages.stream({
     model: config.scriptModel,
-    max_tokens: 64000,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    thinking: { type: 'adaptive' },
-    output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
-    system: SYSTEM_PROMPT,
+    max_tokens: 12000,
+    output_config: { format: { type: 'json_schema', schema: SCHEMA } },
+    system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: userText }],
   });
   const message = await stream.finalMessage();

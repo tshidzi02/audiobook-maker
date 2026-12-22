@@ -10,6 +10,7 @@ import JSZip from 'jszip';
 import ffmpegPath from 'ffmpeg-static';
 import { storage, putJSON, getJSON } from './storage/index.js';
 import { PERSONAS, pickProvider, personaVoice, speak, SAMPLE_RATE } from './tts/index.js';
+import { chargeChars } from './budget.js';
 import { silence, tidyClip, pcmToMp3, pcmDurationMs } from './audio.js';
 import { splitLong, runPool } from './script/index.js';
 
@@ -131,7 +132,14 @@ async function recordPart(project, i) {
   const pieces = splitLong(part.text);
   const bufs = [];
   for (let n = 0; n < pieces.length; n++) {
-    const pcm = await speak(project.provider, { text: pieces[n], voice: project.voiceId, style, tags: [] });
+    // AI SAVER: the same sentence in the same voice is never paid for twice.
+    const ck = `cache/voiceover/${crypto.createHash('sha256').update(JSON.stringify([project.provider, project.voiceId, style, pieces[n]])).digest('hex')}.pcm`;
+    let pcm = await storage.get(ck);
+    if (!pcm) {
+      await chargeChars(pieces[n].length, 'voice');
+      pcm = await speak(project.provider, { text: pieces[n], voice: project.voiceId, style, tags: [] });
+      await storage.put(ck, pcm).catch(() => {});
+    }
     bufs.push(tidyClip(pcm));
     if (n < pieces.length - 1) bufs.push(silence(250));
   }
